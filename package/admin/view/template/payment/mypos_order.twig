@@ -1,0 +1,105 @@
+{% if payments %}
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover">
+      <thead>
+        <tr>
+          <th>{{ column_reference }}</th>
+          <th>{{ column_status }}</th>
+          <th class="text-end">{{ column_amount }}</th>
+          <th>{{ column_date_added }}</th>
+          <th class="text-end">{{ column_action }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for payment in payments %}
+          <tr>
+            <td>{{ payment.trnref ?: payment.reference }}{% if payment.mode == 'test' %} <span class="badge bg-warning">{{ text_test_short }}</span>{% endif %}{% if payment.trnref %}<br/><small class="text-muted">{{ payment.reference }}</small>{% endif %}</td>
+            <td><span class="badge bg-{{ payment.status == 'paid' ? 'success' : 'secondary' }}">{{ payment.text }}</span></td>
+            <td class="text-end">{{ payment.amount }}{% if payment.refunded %}<br/><small class="text-muted">{{ text_refund_done }} {{ payment.refunded }}</small>{% endif %}</td>
+            <td>{{ payment.date_added }}</td>
+            <td class="text-end">
+              {% if payment.left and modify %}
+                <div class="input-group ms-auto" style="max-width: 240px;">
+                  <input type="text" value="{{ payment.left }}" inputmode="decimal" aria-label="{{ column_amount }}" class="form-control"/>
+                  <button type="button" value="{{ payment.mypos_payment_id }}" class="btn btn-outline-danger button-mypos-refund">{{ button_refund }}</button>
+                </div>
+              {% elseif payment.status == 'new' %}
+                <button type="button" value="{{ payment.mypos_payment_id }}" class="btn btn-light button-mypos-check">{{ button_check }}</button>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="text-muted mb-0">{{ text_no_payments }}</p>
+{% endif %}
+<script type="text/javascript"><!--
+(function() {
+    var show = function(type, text) {
+        $('#alert').prepend('<div class="alert alert-' + type + ' alert-dismissible"><i class="fa-solid fa-circle-' + (type == 'success' ? 'check' : 'exclamation') + '"></i> ' + text + ' <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>');
+    };
+
+    var send = function(button, url, data, done) {
+        $.ajax({
+            url: url,
+            type: 'post',
+            data: data,
+            dataType: 'json',
+            beforeSend: function() {
+                $(button).button('loading');
+            },
+            complete: function() {
+                $(button).button('reset');
+            },
+            success: function(json) {
+                if (json['error']) {
+                    show('danger', json['error']);
+                }
+
+                if (json['success']) {
+                    show('success', json['success']);
+
+                    if (done) {
+                        done(json);
+                    }
+                }
+            },
+            error: function(xhr, ajaxOptions, thrownError) {
+                console.log(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
+            }
+        });
+    };
+
+    $('.button-mypos-check').on('click', function() {
+        send(this, {{ check|json_encode }}, { mypos_payment_id: this.value });
+    });
+
+    $('.button-mypos-refund').on('click', function() {
+        var button = this;
+        var amount = $(button).prev('input').val();
+
+        if (!confirm({{ text_confirm_refund|json_encode }}.replace('%s', amount))) {
+            return;
+        }
+
+        send(button, {{ refund|json_encode }}, { mypos_payment_id: button.value, amount: amount }, function(json) {
+            $(button).prop('disabled', true).prev('input').prop('disabled', true);
+
+            // The whole amount: the order gets its new status too
+            if (json['full'] && {{ refund_status_id }}) {
+                $.post({{ status|json_encode }}, { 'selected[]': {{ order_id }}, order_status_id: {{ refund_status_id }}, comment: json['success'] }, function(json) {
+                    if (json['error']) {
+                        show('danger', json['error']);
+                    } else {
+                        location.reload();
+                    }
+                }, 'json');
+            } else {
+                location.reload();
+            }
+        });
+    });
+})();
+//--></script>
