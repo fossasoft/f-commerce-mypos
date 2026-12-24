@@ -1,7 +1,7 @@
 {
   "name": "myPOS",
   "code": "mypos",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "Fossasoft",
   "link": "https://github.com/fossasoft/f-commerce-mypos",
   "description": "Card and IRIS payments with myPOS Checkout, with refunds from the order page.",
